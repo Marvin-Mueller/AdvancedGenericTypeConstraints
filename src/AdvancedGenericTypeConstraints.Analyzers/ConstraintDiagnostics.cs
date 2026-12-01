@@ -185,6 +185,15 @@ internal static class ConstraintDiagnostics
         true,
         "A MustNotBeAssignableTo constraint must reference another System.Type method parameter on the same method.");
 
+    public static readonly DiagnosticDescriptor MustBeValueTypeRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.MustBeValueTypeDiagnosticId,
+        "Type argument must be a value type",
+        "Type '{0}' must be a value type",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "Ensures that a System.Type argument represents a value type.");
+
     public static ImmutableArray<DiagnosticDescriptor> All =>
     [
         MustImplementRule,
@@ -206,6 +215,7 @@ internal static class ConstraintDiagnostics
         MustNotMatchTypeNameRule,
         InvalidNotTypeNameConstraintConfigurationRule,
         MustNotBeAssignableToRule,
-        InvalidNotAssignableToConstraintConfigurationRule
+        InvalidNotAssignableToConstraintConfigurationRule,
+        MustBeValueTypeRule
     ];
 }

@@ -70,6 +70,7 @@ The current API supports:
 - `MustNotMatchTypeNameAttribute`
 - `MustBeOpenGenericTypeAttribute`
 - `MustBeReferenceTypeAttribute`
+- `MustBeValueTypeAttribute`
 - `MustBeAssignableToAttribute`
 - `MustNotBeAssignableToAttribute`
 
@@ -97,6 +98,7 @@ The analyzer currently emits these diagnostics:
 - `AGTC018`: `MustNotMatchTypeName` is configured without prefix and suffix
 - `AGTC019`: a `Type` argument is assignable to another related `Type` argument it must not be assignable to
 - `AGTC020`: `MustNotBeAssignableTo` references an invalid related parameter
+- `AGTC021`: a `Type` argument is not a value type
 
 ## Matching semantics
 
@@ -300,6 +302,11 @@ void Register(
 
 A forwarded `Type` parameter is accepted when it declares the same `MustNotBeAssignableTo` constraint. Arguments of
 the form `typeof(T)` with a type parameter `T` are not evaluated.
+
+`MustBeValueTypeAttribute` is the counterpart of `MustBeReferenceTypeAttribute` and also applies to `System.Type`
+parameters. It reports `AGTC021` unless the statically analyzable `Type` argument is a value type, which includes
+structs, enums and nullable value types such as `typeof(int?)`. A forwarded `Type` parameter is accepted when it
+declares `MustBeValueType` as well.
 
 Example:
 

@@ -2123,6 +2123,118 @@ public class AdvancedGenericTypeConstraintAnalyzerTests
             diagnostic.GetMessage());
     }
 
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_TypeParameterIsAValueType()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public struct Point { }
+
+                              public enum Color { Red }
+
+                              public interface IFeatureRegistry
+                              {
+                                  void Register([MustBeValueType] Type serviceType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IFeatureRegistry featureRegistry)
+                                  {
+                                      featureRegistry.Register(typeof(Point));
+                                      featureRegistry.Register(typeof(Color));
+                                      featureRegistry.Register(typeof(int?));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeParameterIsNotAValueType()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IFeatureRegistry
+                              {
+                                  void Register([MustBeValueType] Type serviceType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IFeatureRegistry featureRegistry)
+                                  {
+                                      featureRegistry.Register(typeof(string));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustBeValueTypeDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'string' must be a value type", diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_ValueTypeConstraintIsForwardedThroughTypeParameter()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void Register([MustBeValueType] Type serviceType)
+                                  {
+                                  }
+
+                                  public void Forward([MustBeValueType] Type serviceType)
+                                  {
+                                      Register(serviceType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_ValueTypeParameterIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void Register([MustBeValueType] Type serviceType)
+                                  {
+                                  }
+
+                                  public void Forward(Type serviceType)
+                                  {
+                                      Register(serviceType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustBeValueTypeDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'serviceType' must be a value type", diagnostic.GetMessage());
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> GetDiagnosticsAsync(
         string source,
         params MetadataReference[] additionalReferences)

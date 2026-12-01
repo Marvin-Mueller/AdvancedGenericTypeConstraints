@@ -31,3 +31,4 @@ The sample intentionally triggers each analyzer rule exactly once during build:
 - `AGTC018` invalid `MustNotMatchTypeName` configuration (missing prefix and suffix)
 - `AGTC019` `Type` argument is assignable to the related `Type` argument it must not be assignable to
 - `AGTC020` invalid `MustNotBeAssignableTo` related-parameter reference
+- `AGTC021` `Type` argument is not a value type

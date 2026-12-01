@@ -113,6 +113,11 @@ public sealed class AdvancedGenericTypeConstraintAnalyzer : DiagnosticAnalyzer
     /// </summary>
     public const string InvalidNotAssignableToConstraintConfigurationDiagnosticId = "AGTC020";
 
+    /// <summary>
+    /// Diagnostic emitted when a <see cref="Type"/> argument is not a value type.
+    /// </summary>
+    public const string MustBeValueTypeDiagnosticId = "AGTC021";
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ConstraintDiagnostics.All;
 
@@ -338,6 +343,7 @@ public sealed class AdvancedGenericTypeConstraintAnalyzer : DiagnosticAnalyzer
         return name is "MustMatchAssemblyNameOf" or "MustMatchAssemblyNameOfAttribute"
             or "MustBeOpenGenericType" or "MustBeOpenGenericTypeAttribute"
             or "MustBeReferenceType" or "MustBeReferenceTypeAttribute"
+            or "MustBeValueType" or "MustBeValueTypeAttribute"
             or "MustBeAssignableTo" or "MustBeAssignableToAttribute"
             or "MustNotMatchAssemblyNameOf" or "MustNotMatchAssemblyNameOfAttribute"
             or "MustNotBeAssignableTo" or "MustNotBeAssignableToAttribute";

@@ -86,6 +86,8 @@ public interface IDemoRegistry
         Type serviceType,
         [MustNotBeAssignableTo("missingServiceType")] Type implementationType);
 
+    void RequireValueType([MustBeValueType] Type serviceType);
+
     void RequireOpenGenericType(
         [MustBeOpenGenericType] Type serviceType,
         [MustBeOpenGenericType] Type implementationType);
@@ -107,6 +109,7 @@ public static class Program
         registry.ForbidAssemblyMatch<DecoratedHandler, ServiceImplementation>();
         registry.ForbidTypeName<IForbiddenNameService>();
         registry.ForbidAssignable(typeof(IHandleMessages<int>), typeof(ForbiddenHandler));
+        registry.RequireValueType(typeof(ServiceImplementation));
         registry.RequireOpenGenericType(typeof(IOpenGenericService<>), typeof(ServiceImplementation));
     }
 }
