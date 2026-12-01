@@ -23,12 +23,12 @@ public sealed class MustMatchAssemblyNameOfAttribute(
     /// <summary>
     /// Gets the required assembly name prefix.
     /// </summary>
-    public string Prefix { get; } = prefix ?? string.Empty;
+    public string Prefix { get; } = prefix;
 
     /// <summary>
     /// Gets the required assembly name suffix.
     /// </summary>
-    public string Suffix { get; } = suffix ?? string.Empty;
+    public string Suffix { get; } = suffix;
 
     /// <summary>
     /// Gets or sets explicitly allowed exception types that bypass the assembly name check.

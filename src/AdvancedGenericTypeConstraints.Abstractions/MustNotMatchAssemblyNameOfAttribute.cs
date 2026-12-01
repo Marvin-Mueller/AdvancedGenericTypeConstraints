@@ -23,12 +23,12 @@ public sealed class MustNotMatchAssemblyNameOfAttribute(
     /// <summary>
     /// Gets the forbidden assembly name prefix.
     /// </summary>
-    public string Prefix { get; } = prefix ?? string.Empty;
+    public string Prefix { get; } = prefix;
 
     /// <summary>
     /// Gets the forbidden assembly name suffix.
     /// </summary>
-    public string Suffix { get; } = suffix ?? string.Empty;
+    public string Suffix { get; } = suffix;
 
     private static string ValidateTypeParameterName(string otherTypeParameterName)
     {
