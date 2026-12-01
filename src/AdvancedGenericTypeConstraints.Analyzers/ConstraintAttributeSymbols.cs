@@ -14,7 +14,8 @@ internal readonly struct ConstraintAttributeSymbols(
     INamedTypeSymbol? mustNotHaveAttribute,
     INamedTypeSymbol? mustNotMatchAssemblyNameOfAttribute,
     INamedTypeSymbol? mustNotMatchTypeNameAttribute,
-    INamedTypeSymbol? mustNotBeAssignableToAttribute)
+    INamedTypeSymbol? mustNotBeAssignableToAttribute,
+    INamedTypeSymbol? mustBeValueTypeAttribute)
 {
     public INamedTypeSymbol? MustImplementAttribute { get; } = mustImplementAttribute;
 
@@ -40,6 +41,8 @@ internal readonly struct ConstraintAttributeSymbols(
 
     public INamedTypeSymbol? MustNotBeAssignableToAttribute { get; } = mustNotBeAssignableToAttribute;
 
+    public INamedTypeSymbol? MustBeValueTypeAttribute { get; } = mustBeValueTypeAttribute;
+
     public bool HasAny =>
         MustImplementAttribute is not null ||
         MustNotImplementAttribute is not null ||
@@ -52,7 +55,8 @@ internal readonly struct ConstraintAttributeSymbols(
         MustNotHaveAttribute is not null ||
         MustNotMatchAssemblyNameOfAttribute is not null ||
         MustNotMatchTypeNameAttribute is not null ||
-        MustNotBeAssignableToAttribute is not null;
+        MustNotBeAssignableToAttribute is not null ||
+        MustBeValueTypeAttribute is not null;
 
     public static ConstraintAttributeSymbols Create(Compilation compilation) =>
         new(
@@ -67,5 +71,6 @@ internal readonly struct ConstraintAttributeSymbols(
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotHaveAttributeAttribute"),
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotMatchAssemblyNameOfAttribute"),
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotMatchTypeNameAttribute"),
-            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotBeAssignableToAttribute"));
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotBeAssignableToAttribute"),
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustBeValueTypeAttribute"));
 }

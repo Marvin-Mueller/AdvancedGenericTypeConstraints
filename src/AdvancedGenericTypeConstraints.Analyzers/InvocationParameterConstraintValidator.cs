@@ -15,6 +15,7 @@ internal static class InvocationParameterConstraintValidator
         if (symbols.MustMatchAssemblyNameOfAttribute is null &&
             symbols.MustBeOpenGenericTypeAttribute is null &&
             symbols.MustBeReferenceTypeAttribute is null &&
+            symbols.MustBeValueTypeAttribute is null &&
             symbols.MustBeAssignableToAttribute is null &&
             symbols.MustNotMatchAssemblyNameOfAttribute is null &&
             symbols.MustNotBeAssignableToAttribute is null)
@@ -43,6 +44,7 @@ internal static class InvocationParameterConstraintValidator
                 cache);
             ValidateMustBeReferenceType(parameter, parameterConstraints, typeArgument, argument, reportDiagnostic,
                 cache);
+            ValidateMustBeValueType(parameter, parameterConstraints, typeArgument, argument, reportDiagnostic, cache);
             ValidateMustBeAssignableTo(
                 parameter,
                 parameterConstraints,
@@ -188,6 +190,31 @@ internal static class InvocationParameterConstraintValidator
 
         reportDiagnostic(Diagnostic.Create(
             ConstraintDiagnostics.MustBeReferenceTypeRule,
+            argument.Syntax.GetLocation(),
+            typeArgument is null
+                ? parameter.Name
+                : SymbolMatchHelpers.ToMinimalDisplayString(typeArgument)));
+    }
+
+    private static void ValidateMustBeValueType(
+        IParameterSymbol parameter,
+        ParameterConstraintData parameterConstraints,
+        ITypeSymbol? typeArgument,
+        IArgumentOperation argument,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        if (!parameterConstraints.RequiresValueType)
+            return;
+
+        if (typeArgument is not null && SymbolMatchHelpers.IsValueType(typeArgument))
+            return;
+
+        if (HasEquivalentValueTypeAttribute(argument.Value, cache))
+            return;
+
+        reportDiagnostic(Diagnostic.Create(
+            ConstraintDiagnostics.MustBeValueTypeRule,
             argument.Syntax.GetLocation(),
             typeArgument is null
                 ? parameter.Name
@@ -474,6 +501,13 @@ internal static class InvocationParameterConstraintValidator
         var forwardedParameter = TryGetForwardedParameter(operation);
         return forwardedParameter is not null &&
                cache.GetParameterConstraints(forwardedParameter).RequiresOpenGenericType;
+    }
+
+    private static bool HasEquivalentValueTypeAttribute(IOperation operation, ConstraintCache cache)
+    {
+        var forwardedParameter = TryGetForwardedParameter(operation);
+        return forwardedParameter is not null &&
+               cache.GetParameterConstraints(forwardedParameter).RequiresValueType;
     }
 
     private static bool HasEquivalentReferenceTypeAttribute(IOperation operation, ConstraintCache cache)

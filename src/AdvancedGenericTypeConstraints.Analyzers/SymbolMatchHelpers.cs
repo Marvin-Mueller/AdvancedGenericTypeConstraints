@@ -40,6 +40,8 @@ internal static class SymbolMatchHelpers
 
     public static bool IsReferenceType(ITypeSymbol typeSymbol) => !typeSymbol.IsValueType;
 
+    public static bool IsValueType(ITypeSymbol typeSymbol) => typeSymbol.IsValueType;
+
     public static bool IsAssignableTo(ITypeSymbol sourceType, ITypeSymbol targetType)
         => IsAssignableTo(sourceType, targetType, cache: null);
 

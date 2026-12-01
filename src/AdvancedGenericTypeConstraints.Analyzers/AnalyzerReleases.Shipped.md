@@ -46,3 +46,4 @@ AGTC017 | Usage | Error | Type arguments for annotated generic parameters must n
 AGTC018 | Usage | Error | A MustNotMatchTypeName constraint must define at least one non-empty value (prefix or suffix).
 AGTC019 | Usage | Error | Type values passed to parameters annotated with MustNotBeAssignableTo must not be assignable to the related type parameter.
 AGTC020 | Usage | Error | A MustNotBeAssignableTo constraint must reference another System.Type method parameter on the same method.
+AGTC021 | Usage | Error | Type values passed to parameters annotated with MustBeValueType must represent value types.

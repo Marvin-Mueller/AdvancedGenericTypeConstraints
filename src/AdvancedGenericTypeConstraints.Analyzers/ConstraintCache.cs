@@ -89,7 +89,8 @@ internal sealed class ConstraintCache(Compilation compilation, ConstraintAttribu
             HasAttribute(attributes, symbols.MustBeOpenGenericTypeAttribute),
             HasAttribute(attributes, symbols.MustBeReferenceTypeAttribute),
             ConstraintReaders.GetAssemblyNameConstraints(attributes, symbols.MustNotMatchAssemblyNameOfAttribute),
-            ConstraintReaders.GetAssignableToConstraints(attributes, symbols.MustNotBeAssignableToAttribute));
+            ConstraintReaders.GetAssignableToConstraints(attributes, symbols.MustNotBeAssignableToAttribute),
+            HasAttribute(attributes, symbols.MustBeValueTypeAttribute));
     }
 
     private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol? attributeSymbol)
@@ -238,7 +239,8 @@ internal readonly struct ParameterConstraintData(
     bool requiresOpenGenericType,
     bool requiresReferenceType,
     ImmutableArray<AssemblyNameConstraint> notAssemblyNameConstraints,
-    ImmutableArray<AssignableToConstraint> notAssignableToConstraints)
+    ImmutableArray<AssignableToConstraint> notAssignableToConstraints,
+    bool requiresValueType)
 {
     public bool HasAny =>
         !AssemblyNameConstraints.IsDefaultOrEmpty ||
@@ -246,7 +248,8 @@ internal readonly struct ParameterConstraintData(
         RequiresOpenGenericType ||
         RequiresReferenceType ||
         !NotAssemblyNameConstraints.IsDefaultOrEmpty ||
-        !NotAssignableToConstraints.IsDefaultOrEmpty;
+        !NotAssignableToConstraints.IsDefaultOrEmpty ||
+        RequiresValueType;
 
     public ImmutableArray<AssemblyNameConstraint> AssemblyNameConstraints { get; } = assemblyNameConstraints;
 
@@ -259,6 +262,8 @@ internal readonly struct ParameterConstraintData(
     public ImmutableArray<AssemblyNameConstraint> NotAssemblyNameConstraints { get; } = notAssemblyNameConstraints;
 
     public ImmutableArray<AssignableToConstraint> NotAssignableToConstraints { get; } = notAssignableToConstraints;
+
+    public bool RequiresValueType { get; } = requiresValueType;
 }
 
 internal readonly struct OpenGenericMatchData(
