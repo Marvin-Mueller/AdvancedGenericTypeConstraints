@@ -33,3 +33,16 @@ AGTC011 | Usage | Error | A MustBeAssignableTo constraint must reference another
 Rule ID | Category | Severity | Notes
 AGTC012 | Usage | Error | Type arguments for annotated generic parameters must match the configured type-name prefix and/or suffix.
 AGTC013 | Usage | Error | A MustMatchTypeName constraint must define at least one non-empty value (prefix or suffix).
+
+## Release 0.5.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+AGTC014 | Usage | Error | Type arguments for annotated generic parameters must not belong to an assembly whose name matches another type argument's assembly according to the configured prefix and suffix.
+AGTC015 | Usage | Error | A MustNotMatchAssemblyNameOf constraint must reference another generic parameter on the same type or method.
+AGTC016 | Usage | Error | Type arguments for annotated generic parameters must not be annotated with the forbidden attribute.
+AGTC017 | Usage | Error | Type arguments for annotated generic parameters must not match the forbidden type-name prefix and suffix.
+AGTC018 | Usage | Error | A MustNotMatchTypeName constraint must define at least one non-empty value (prefix or suffix).
+AGTC019 | Usage | Error | Type values passed to parameters annotated with MustNotBeAssignableTo must not be assignable to the related type parameter.
+AGTC020 | Usage | Error | A MustNotBeAssignableTo constraint must reference another System.Type method parameter on the same method.

@@ -82,7 +82,25 @@ internal static class SymbolMatchHelpers
 
     public static string GetAssemblySimpleName(IAssemblySymbol? assembly) => assembly?.Name ?? string.Empty;
 
-    private static bool IsSameOrDerivedAttribute(INamedTypeSymbol attributeClass, INamedTypeSymbol requiredAttribute)
+    public static bool IsDeclaredInAssemblyNamedAfter(
+        ITypeSymbol typeArgument,
+        ITypeSymbol otherTypeArgument,
+        AssemblyNameConstraint constraint)
+    {
+        var actualAssemblyName = GetAssemblySimpleName(typeArgument.ContainingAssembly);
+        return actualAssemblyName.Length > 0 &&
+               string.Equals(actualAssemblyName, GetExpectedAssemblyName(otherTypeArgument, constraint),
+                   StringComparison.Ordinal);
+    }
+
+    public static string GetExpectedAssemblyName(ITypeSymbol otherTypeArgument, AssemblyNameConstraint constraint) =>
+        constraint.Prefix +
+        (otherTypeArgument is ITypeParameterSymbol
+            ? "{AssemblyOf(" + otherTypeArgument.Name + ")}"
+            : GetAssemblySimpleName(otherTypeArgument.ContainingAssembly)) +
+        constraint.Suffix;
+
+    public static bool IsSameOrDerivedAttribute(INamedTypeSymbol attributeClass, INamedTypeSymbol requiredAttribute)
     {
         for (var current = attributeClass; current is not null; current = current.BaseType)
         {

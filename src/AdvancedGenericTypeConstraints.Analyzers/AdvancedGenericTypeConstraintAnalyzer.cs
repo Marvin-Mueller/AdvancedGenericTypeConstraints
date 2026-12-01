@@ -78,6 +78,41 @@ public sealed class AdvancedGenericTypeConstraintAnalyzer : DiagnosticAnalyzer
     /// </summary>
     public const string InvalidTypeNameConstraintConfigurationDiagnosticId = "AGTC013";
 
+    /// <summary>
+    /// Diagnostic emitted when two type arguments match the forbidden assembly naming rule.
+    /// </summary>
+    public const string MustNotMatchAssemblyNameDiagnosticId = "AGTC014";
+
+    /// <summary>
+    /// Diagnostic emitted when a MustNotMatchAssemblyNameOf constraint references an invalid related parameter.
+    /// </summary>
+    public const string InvalidNotAssemblyConstraintConfigurationDiagnosticId = "AGTC015";
+
+    /// <summary>
+    /// Diagnostic emitted when a type argument is annotated with a forbidden attribute.
+    /// </summary>
+    public const string MustNotHaveAttributeDiagnosticId = "AGTC016";
+
+    /// <summary>
+    /// Diagnostic emitted when a type argument name matches the forbidden prefix and suffix.
+    /// </summary>
+    public const string MustNotMatchTypeNameDiagnosticId = "AGTC017";
+
+    /// <summary>
+    /// Diagnostic emitted when a MustNotMatchTypeName constraint is configured without a prefix and suffix.
+    /// </summary>
+    public const string InvalidNotTypeNameConstraintConfigurationDiagnosticId = "AGTC018";
+
+    /// <summary>
+    /// Diagnostic emitted when a <see cref="Type"/> argument is assignable to a related type it must not be assignable to.
+    /// </summary>
+    public const string MustNotBeAssignableToDiagnosticId = "AGTC019";
+
+    /// <summary>
+    /// Diagnostic emitted when a MustNotBeAssignableTo constraint references an invalid related parameter.
+    /// </summary>
+    public const string InvalidNotAssignableToConstraintConfigurationDiagnosticId = "AGTC020";
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ConstraintDiagnostics.All;
 
@@ -292,7 +327,9 @@ public sealed class AdvancedGenericTypeConstraintAnalyzer : DiagnosticAnalyzer
         var name = GetUnqualifiedAttributeName(attribute.Name);
         return name is "MustImplementOpenGeneric" or "MustImplementOpenGenericAttribute"
             or "MustMatchAssemblyNameOf" or "MustMatchAssemblyNameOfAttribute"
-            or "MustMatchTypeName" or "MustMatchTypeNameAttribute";
+            or "MustMatchTypeName" or "MustMatchTypeNameAttribute"
+            or "MustNotMatchAssemblyNameOf" or "MustNotMatchAssemblyNameOfAttribute"
+            or "MustNotMatchTypeName" or "MustNotMatchTypeNameAttribute";
     }
 
     private static bool IsRelevantParameterConfigurationAttribute(AttributeSyntax attribute)
@@ -301,7 +338,9 @@ public sealed class AdvancedGenericTypeConstraintAnalyzer : DiagnosticAnalyzer
         return name is "MustMatchAssemblyNameOf" or "MustMatchAssemblyNameOfAttribute"
             or "MustBeOpenGenericType" or "MustBeOpenGenericTypeAttribute"
             or "MustBeReferenceType" or "MustBeReferenceTypeAttribute"
-            or "MustBeAssignableTo" or "MustBeAssignableToAttribute";
+            or "MustBeAssignableTo" or "MustBeAssignableToAttribute"
+            or "MustNotMatchAssemblyNameOf" or "MustNotMatchAssemblyNameOfAttribute"
+            or "MustNotBeAssignableTo" or "MustNotBeAssignableToAttribute";
     }
 
     private static string GetUnqualifiedAttributeName(NameSyntax nameSyntax) =>

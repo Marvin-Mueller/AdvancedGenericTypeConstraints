@@ -33,6 +33,10 @@ internal static class TypeArgumentConstraintValidator
             ValidateAssemblyName(typeParameter, constraints, typeArgument, typeArguments, typeParameterIndices, location,
                 reportDiagnostic, cache);
             ValidateTypeName(constraints, typeArgument, location, reportDiagnostic, cache);
+            ValidateMustNotHaveAttribute(constraints, typeArgument, location, reportDiagnostic, cache);
+            ValidateNotAssemblyName(constraints, typeArgument, typeArguments, typeParameterIndices, location,
+                reportDiagnostic, cache);
+            ValidateNotTypeName(constraints, typeArgument, location, reportDiagnostic, cache);
         }
     }
 
@@ -177,6 +181,88 @@ internal static class TypeArgumentConstraintValidator
         }
     }
 
+    private static void ValidateMustNotHaveAttribute(
+        TypeParameterConstraintData constraints,
+        ITypeSymbol typeArgument,
+        Location location,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        foreach (var forbiddenAttribute in constraints.MustNotHaveAttributeConstraints)
+        {
+            var isViolation = typeArgument is ITypeParameterSymbol
+                ? HasNoEquivalentOrStrongerMustNotHaveAttributeConstraint(typeArgument, forbiddenAttribute, cache)
+                : cache.TypeHasRequiredAttribute(typeArgument, forbiddenAttribute);
+            if (isViolation is false)
+                continue;
+
+            reportDiagnostic(Diagnostic.Create(
+                ConstraintDiagnostics.MustNotHaveAttributeRule,
+                location,
+                SymbolMatchHelpers.ToMinimalDisplayString(typeArgument),
+                SymbolMatchHelpers.ToMinimalDisplayString(forbiddenAttribute)));
+        }
+    }
+
+    private static void ValidateNotAssemblyName(
+        TypeParameterConstraintData constraints,
+        ITypeSymbol typeArgument,
+        ImmutableArray<ITypeSymbol> typeArguments,
+        IReadOnlyDictionary<string, ITypeParameterSymbol> typeParameterIndices,
+        Location location,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        foreach (var assemblyConstraint in constraints.NotAssemblyNameConstraints)
+        {
+            if (!typeParameterIndices.TryGetValue(assemblyConstraint.OtherTypeParameterName, out var otherTypeParameter) ||
+                otherTypeParameter.Ordinal >= typeArguments.Length)
+                continue;
+
+            var otherTypeArgument = typeArguments[otherTypeParameter.Ordinal];
+            var isViolation = typeArgument is ITypeParameterSymbol || otherTypeArgument is ITypeParameterSymbol
+                ? HasNoEquivalentNotAssemblyConstraint(typeArgument, otherTypeArgument, assemblyConstraint, cache)
+                : SymbolMatchHelpers.IsDeclaredInAssemblyNamedAfter(typeArgument, otherTypeArgument,
+                    assemblyConstraint);
+            if (isViolation is false)
+                continue;
+
+            reportDiagnostic(Diagnostic.Create(
+                ConstraintDiagnostics.MustNotMatchAssemblyNameRule,
+                location,
+                SymbolMatchHelpers.ToMinimalDisplayString(typeArgument),
+                SymbolMatchHelpers.GetExpectedAssemblyName(otherTypeArgument, assemblyConstraint),
+                SymbolMatchHelpers.ToMinimalDisplayString(otherTypeArgument)));
+        }
+    }
+
+    private static void ValidateNotTypeName(
+        TypeParameterConstraintData constraints,
+        ITypeSymbol typeArgument,
+        Location location,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        foreach (var typeNameConstraint in constraints.NotTypeNameConstraints)
+        {
+            if (IsEmptyTypeNameConstraint(typeNameConstraint))
+                continue;
+
+            var isViolation = typeArgument is ITypeParameterSymbol
+                ? HasNoEquivalentOrStrongerNotTypeNameConstraint(typeArgument, typeNameConstraint, cache)
+                : TypeNameMatchesConstraint(typeArgument.Name, typeNameConstraint);
+            if (isViolation is false)
+                continue;
+
+            reportDiagnostic(Diagnostic.Create(
+                ConstraintDiagnostics.MustNotMatchTypeNameRule,
+                location,
+                SymbolMatchHelpers.ToMinimalDisplayString(typeArgument),
+                typeNameConstraint.Prefix,
+                typeNameConstraint.Suffix));
+        }
+    }
+
     private static bool HasEquivalentOrStrongerMustImplementConstraint(
         ITypeSymbol typeArgument,
         MustImplementConstraint requiredConstraint,
@@ -246,6 +332,60 @@ internal static class TypeArgumentConstraintValidator
         return false;
     }
 
+    private static bool HasNoEquivalentOrStrongerMustNotHaveAttributeConstraint(
+        ITypeSymbol typeArgument,
+        INamedTypeSymbol forbiddenAttribute,
+        ConstraintCache cache)
+    {
+        var typeParameter = (ITypeParameterSymbol)typeArgument;
+
+        foreach (var candidate in cache.GetTypeParameterConstraints(typeParameter).MustNotHaveAttributeConstraints)
+            if (SymbolMatchHelpers.IsSameOrDerivedAttribute(forbiddenAttribute, candidate))
+                return false;
+
+        return true;
+    }
+
+    private static bool HasNoEquivalentOrStrongerNotTypeNameConstraint(
+        ITypeSymbol typeArgument,
+        TypeNameConstraint forbiddenConstraint,
+        ConstraintCache cache)
+    {
+        var typeParameter = (ITypeParameterSymbol)typeArgument;
+
+        foreach (var candidate in cache.GetTypeParameterConstraints(typeParameter).NotTypeNameConstraints)
+            if (IsEmptyTypeNameConstraint(candidate) is false &&
+                forbiddenConstraint.Prefix.StartsWith(candidate.Prefix, StringComparison.Ordinal) &&
+                forbiddenConstraint.Suffix.EndsWith(candidate.Suffix, StringComparison.Ordinal))
+                return false;
+
+        return true;
+    }
+
+    internal static bool HasNoEquivalentNotAssemblyConstraint(
+        ITypeSymbol typeArgument,
+        ITypeSymbol otherTypeArgument,
+        AssemblyNameConstraint forbiddenConstraint,
+        ConstraintCache cache)
+    {
+        if (typeArgument is not ITypeParameterSymbol typeParameter)
+            return true;
+
+        foreach (var candidate in cache.GetTypeParameterConstraints(typeParameter).NotAssemblyNameConstraints)
+        {
+            if (!string.Equals(candidate.Prefix, forbiddenConstraint.Prefix, StringComparison.Ordinal) ||
+                !string.Equals(candidate.Suffix, forbiddenConstraint.Suffix, StringComparison.Ordinal))
+                continue;
+
+            if (cache.GetTypeParameterMap(typeParameter.ContainingSymbol)
+                    .TryGetValue(candidate.OtherTypeParameterName, out var candidateOtherTypeParameter) &&
+                SymbolEqualityComparer.Default.Equals(candidateOtherTypeParameter, otherTypeArgument))
+                return false;
+        }
+
+        return true;
+    }
+
     internal static bool HasEquivalentOrStrongerAssemblyConstraint(
         ITypeSymbol typeArgument,
         ITypeSymbol otherTypeArgument,
@@ -293,6 +433,9 @@ internal static class TypeArgumentConstraintValidator
 
         return true;
     }
+
+    private static bool IsEmptyTypeNameConstraint(TypeNameConstraint constraint) =>
+        constraint.Prefix.Length is 0 && constraint.Suffix.Length is 0;
 
     private static bool TypeNameMatchesConstraint(string typeName, TypeNameConstraint constraint) =>
         typeName.StartsWith(constraint.Prefix, StringComparison.Ordinal) &&
