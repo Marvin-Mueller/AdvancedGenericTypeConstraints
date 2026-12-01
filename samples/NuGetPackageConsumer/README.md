@@ -2,8 +2,8 @@
 
 This sample shows how a consuming project uses the constraints and analyzer:
 
-- `AdvancedGenericTypeConstraints.Abstractions` `0.4.1`
-- `AdvancedGenericTypeConstraints.Analyzers` `0.4.1`
+- `AdvancedGenericTypeConstraints.Abstractions` `0.5.0`
+- `AdvancedGenericTypeConstraints.Analyzers` `0.5.0`
 
 By default, `NuGetPackageConsumer.csproj` uses local `ProjectReference`s (`UseLocalProjects=true`) so the sample is
 always aligned with the current repository state. Set `UseLocalProjects=false` to consume published NuGet packages
@@ -24,3 +24,10 @@ The sample intentionally triggers each analyzer rule exactly once during build:
 - `AGTC011` invalid `MustBeAssignableTo` related-parameter reference
 - `AGTC012` generic type argument name does not match configured prefix/suffix
 - `AGTC013` invalid `MustMatchTypeName` configuration (missing prefix and suffix)
+- `AGTC014` forbidden assembly naming rule matched
+- `AGTC015` invalid `MustNotMatchAssemblyNameOf` related-parameter reference
+- `AGTC016` forbidden attribute present
+- `AGTC017` generic type argument name matches forbidden prefix/suffix
+- `AGTC018` invalid `MustNotMatchTypeName` configuration (missing prefix and suffix)
+- `AGTC019` `Type` argument is assignable to the related `Type` argument it must not be assignable to
+- `AGTC020` invalid `MustNotBeAssignableTo` related-parameter reference
