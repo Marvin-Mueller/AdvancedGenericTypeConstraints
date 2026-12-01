@@ -10,7 +10,11 @@ internal readonly struct ConstraintAttributeSymbols(
     INamedTypeSymbol? mustMatchTypeNameAttribute,
     INamedTypeSymbol? mustBeOpenGenericTypeAttribute,
     INamedTypeSymbol? mustBeReferenceTypeAttribute,
-    INamedTypeSymbol? mustBeAssignableToAttribute)
+    INamedTypeSymbol? mustBeAssignableToAttribute,
+    INamedTypeSymbol? mustNotHaveAttribute,
+    INamedTypeSymbol? mustNotMatchAssemblyNameOfAttribute,
+    INamedTypeSymbol? mustNotMatchTypeNameAttribute,
+    INamedTypeSymbol? mustNotBeAssignableToAttribute)
 {
     public INamedTypeSymbol? MustImplementAttribute { get; } = mustImplementAttribute;
 
@@ -28,6 +32,14 @@ internal readonly struct ConstraintAttributeSymbols(
 
     public INamedTypeSymbol? MustBeAssignableToAttribute { get; } = mustBeAssignableToAttribute;
 
+    public INamedTypeSymbol? MustNotHaveAttribute { get; } = mustNotHaveAttribute;
+
+    public INamedTypeSymbol? MustNotMatchAssemblyNameOfAttribute { get; } = mustNotMatchAssemblyNameOfAttribute;
+
+    public INamedTypeSymbol? MustNotMatchTypeNameAttribute { get; } = mustNotMatchTypeNameAttribute;
+
+    public INamedTypeSymbol? MustNotBeAssignableToAttribute { get; } = mustNotBeAssignableToAttribute;
+
     public bool HasAny =>
         MustImplementAttribute is not null ||
         MustNotImplementAttribute is not null ||
@@ -36,7 +48,11 @@ internal readonly struct ConstraintAttributeSymbols(
         MustMatchTypeNameAttribute is not null ||
         MustBeOpenGenericTypeAttribute is not null ||
         MustBeReferenceTypeAttribute is not null ||
-        MustBeAssignableToAttribute is not null;
+        MustBeAssignableToAttribute is not null ||
+        MustNotHaveAttribute is not null ||
+        MustNotMatchAssemblyNameOfAttribute is not null ||
+        MustNotMatchTypeNameAttribute is not null ||
+        MustNotBeAssignableToAttribute is not null;
 
     public static ConstraintAttributeSymbols Create(Compilation compilation) =>
         new(
@@ -47,5 +63,9 @@ internal readonly struct ConstraintAttributeSymbols(
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustMatchTypeNameAttribute"),
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustBeOpenGenericTypeAttribute"),
             compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustBeReferenceTypeAttribute"),
-            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustBeAssignableToAttribute"));
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustBeAssignableToAttribute"),
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotHaveAttributeAttribute"),
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotMatchAssemblyNameOfAttribute"),
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotMatchTypeNameAttribute"),
+            compilation.GetTypeByMetadataName("AdvancedGenericTypeConstraints.MustNotBeAssignableToAttribute"));
 }

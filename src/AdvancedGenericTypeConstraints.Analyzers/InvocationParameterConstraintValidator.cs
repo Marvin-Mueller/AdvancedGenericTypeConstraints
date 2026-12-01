@@ -15,7 +15,9 @@ internal static class InvocationParameterConstraintValidator
         if (symbols.MustMatchAssemblyNameOfAttribute is null &&
             symbols.MustBeOpenGenericTypeAttribute is null &&
             symbols.MustBeReferenceTypeAttribute is null &&
-            symbols.MustBeAssignableToAttribute is null)
+            symbols.MustBeAssignableToAttribute is null &&
+            symbols.MustNotMatchAssemblyNameOfAttribute is null &&
+            symbols.MustNotBeAssignableToAttribute is null)
             return;
 
         var method = invocation.TargetMethod;
@@ -42,6 +44,26 @@ internal static class InvocationParameterConstraintValidator
             ValidateMustBeReferenceType(parameter, parameterConstraints, typeArgument, argument, reportDiagnostic,
                 cache);
             ValidateMustBeAssignableTo(
+                parameter,
+                parameterConstraints,
+                typeArgument,
+                argument,
+                parameters,
+                parameterIndices,
+                argumentsByOrdinal,
+                reportDiagnostic,
+                cache);
+            ValidateMustNotMatchAssemblyName(
+                parameter,
+                parameterConstraints,
+                typeArgument,
+                argument,
+                parameters,
+                parameterIndices,
+                argumentsByOrdinal,
+                reportDiagnostic,
+                cache);
+            ValidateMustNotBeAssignableTo(
                 parameter,
                 parameterConstraints,
                 typeArgument,
@@ -224,6 +246,110 @@ internal static class InvocationParameterConstraintValidator
         }
     }
 
+    private static void ValidateMustNotMatchAssemblyName(
+        IParameterSymbol parameter,
+        ParameterConstraintData parameterConstraints,
+        ITypeSymbol? typeArgument,
+        IArgumentOperation argument,
+        ImmutableArray<IParameterSymbol> parameters,
+        IReadOnlyDictionary<string, int> parameterIndices,
+        IArgumentOperation?[] argumentsByOrdinal,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        foreach (var assemblyConstraint in parameterConstraints.NotAssemblyNameConstraints)
+        {
+            if (!parameterIndices.TryGetValue(assemblyConstraint.OtherTypeParameterName, out var otherIndex))
+                continue;
+
+            var otherArgument = argumentsByOrdinal[otherIndex];
+            if (otherArgument is null)
+                continue;
+
+            var otherParameter = parameters[otherIndex];
+            var otherTypeArgument = TryGetRepresentedType(otherArgument.Value);
+            var forwardedParameter = TryGetForwardedParameter(argument.Value);
+            var forwardedOtherParameter = TryGetForwardedParameter(otherArgument.Value);
+
+            if (typeArgument is not null and not ITypeParameterSymbol &&
+                otherTypeArgument is not null and not ITypeParameterSymbol)
+            {
+                if (SymbolMatchHelpers.IsDeclaredInAssemblyNamedAfter(typeArgument, otherTypeArgument,
+                        assemblyConstraint) is false)
+                    continue;
+            }
+            else
+            {
+                var isForwardedParameterCovered = HasEquivalentNotAssemblyConstraint(
+                    forwardedParameter, forwardedOtherParameter, assemblyConstraint, cache);
+                var isForwardedTypeParameterCovered = typeArgument is not null && otherTypeArgument is not null &&
+                                                      TypeArgumentConstraintValidator
+                                                          .HasNoEquivalentNotAssemblyConstraint(
+                                                              typeArgument, otherTypeArgument, assemblyConstraint,
+                                                              cache) is false;
+                if (isForwardedParameterCovered || isForwardedTypeParameterCovered)
+                    continue;
+            }
+
+            reportDiagnostic(Diagnostic.Create(
+                ConstraintDiagnostics.MustNotMatchAssemblyNameRule,
+                argument.Syntax.GetLocation(),
+                typeArgument is null
+                    ? forwardedParameter?.Name ?? parameter.Name
+                    : SymbolMatchHelpers.ToMinimalDisplayString(typeArgument),
+                otherTypeArgument is null
+                    ? FormatExpectedAssemblyName(forwardedOtherParameter?.Name ?? otherParameter.Name,
+                        assemblyConstraint)
+                    : SymbolMatchHelpers.GetExpectedAssemblyName(otherTypeArgument, assemblyConstraint),
+                otherTypeArgument is null
+                    ? forwardedOtherParameter?.Name ?? otherParameter.Name
+                    : SymbolMatchHelpers.ToMinimalDisplayString(otherTypeArgument)));
+        }
+    }
+
+    private static void ValidateMustNotBeAssignableTo(
+        IParameterSymbol parameter,
+        ParameterConstraintData parameterConstraints,
+        ITypeSymbol? typeArgument,
+        IArgumentOperation argument,
+        ImmutableArray<IParameterSymbol> parameters,
+        IReadOnlyDictionary<string, int> parameterIndices,
+        IArgumentOperation?[] argumentsByOrdinal,
+        Action<Diagnostic> reportDiagnostic,
+        ConstraintCache cache)
+    {
+        foreach (var assignableConstraint in parameterConstraints.NotAssignableToConstraints)
+        {
+            if (!parameterIndices.TryGetValue(assignableConstraint.OtherParameterName, out var otherIndex))
+                continue;
+
+            var otherArgument = argumentsByOrdinal[otherIndex];
+            if (otherArgument is null)
+                continue;
+
+            var otherParameter = parameters[otherIndex];
+            var otherTypeArgument = TryGetRepresentedType(otherArgument.Value);
+            if (typeArgument is not null && otherTypeArgument is not null)
+            {
+                if (typeArgument is ITypeParameterSymbol || otherTypeArgument is ITypeParameterSymbol ||
+                    SymbolMatchHelpers.IsAssignableTo(typeArgument, otherTypeArgument, cache) is false)
+                    continue;
+            }
+            else if (HasEquivalentNotAssignableToConstraint(argument, otherArgument, cache))
+                continue;
+
+            reportDiagnostic(Diagnostic.Create(
+                ConstraintDiagnostics.MustNotBeAssignableToRule,
+                argument.Syntax.GetLocation(),
+                typeArgument is null
+                    ? TryGetForwardedParameter(argument.Value)?.Name ?? parameter.Name
+                    : SymbolMatchHelpers.ToMinimalDisplayString(typeArgument),
+                otherTypeArgument is null
+                    ? TryGetForwardedParameter(otherArgument.Value)?.Name ?? otherParameter.Name
+                    : SymbolMatchHelpers.ToMinimalDisplayString(otherTypeArgument)));
+        }
+    }
+
     private static ITypeSymbol? TryGetRepresentedType(IOperation operation)
     {
         while (operation is IConversionOperation { IsImplicit: true } conversion)
@@ -300,6 +426,40 @@ internal static class InvocationParameterConstraintValidator
             return false;
 
         return cache.GetParameterConstraints(forwardedParameter).AssignableToConstraints.Any(candidate =>
+            string.Equals(candidate.OtherParameterName, forwardedOtherParameter.Name,
+                StringComparison.Ordinal));
+    }
+
+    private static bool HasEquivalentNotAssemblyConstraint(
+        IParameterSymbol? forwardedParameter,
+        IParameterSymbol? forwardedOtherParameter,
+        AssemblyNameConstraint forbiddenConstraint,
+        ConstraintCache cache)
+    {
+        if (forwardedParameter is null || forwardedOtherParameter is null)
+            return false;
+
+        foreach (var candidate in cache.GetParameterConstraints(forwardedParameter).NotAssemblyNameConstraints)
+            if (string.Equals(candidate.Prefix, forbiddenConstraint.Prefix, StringComparison.Ordinal) &&
+                string.Equals(candidate.Suffix, forbiddenConstraint.Suffix, StringComparison.Ordinal) &&
+                string.Equals(candidate.OtherTypeParameterName, forwardedOtherParameter.Name,
+                    StringComparison.Ordinal))
+                return true;
+
+        return false;
+    }
+
+    private static bool HasEquivalentNotAssignableToConstraint(
+        IArgumentOperation argument,
+        IArgumentOperation otherArgument,
+        ConstraintCache cache)
+    {
+        var forwardedParameter = TryGetForwardedParameter(argument.Value);
+        var forwardedOtherParameter = TryGetForwardedParameter(otherArgument.Value);
+        if (forwardedParameter is null || forwardedOtherParameter is null)
+            return false;
+
+        return cache.GetParameterConstraints(forwardedParameter).NotAssignableToConstraints.Any(candidate =>
             string.Equals(candidate.OtherParameterName, forwardedOtherParameter.Name,
                 StringComparison.Ordinal));
     }

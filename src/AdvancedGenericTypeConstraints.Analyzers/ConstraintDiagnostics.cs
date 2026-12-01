@@ -122,6 +122,69 @@ internal static class ConstraintDiagnostics
         true,
         "A MustMatchTypeName constraint must configure at least one non-empty value.");
 
+    public static readonly DiagnosticDescriptor MustNotMatchAssemblyNameRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId,
+        "Type arguments must not follow the forbidden assembly naming convention",
+        "Type '{0}' must not be declared in assembly '{1}' to match type '{2}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "Ensures that a generic type argument does not belong to an assembly whose simple name matches another type argument's assembly with the configured prefix and suffix.");
+
+    public static readonly DiagnosticDescriptor InvalidNotAssemblyConstraintConfigurationRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.InvalidNotAssemblyConstraintConfigurationDiagnosticId,
+        "The forbidden assembly naming constraint references an invalid related parameter",
+        "Parameter or generic parameter '{0}' references invalid related parameter '{1}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "A MustNotMatchAssemblyNameOf constraint must reference another generic parameter or method parameter declared on the same method, or another generic parameter declared on the same type.");
+
+    public static readonly DiagnosticDescriptor MustNotHaveAttributeRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.MustNotHaveAttributeDiagnosticId,
+        "Type argument must not have the forbidden attribute",
+        "Type '{0}' must not be annotated with '{1}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "Ensures that a generic type argument is not annotated with the forbidden attribute.");
+
+    public static readonly DiagnosticDescriptor MustNotMatchTypeNameRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.MustNotMatchTypeNameDiagnosticId,
+        "Type argument name must not match the forbidden naming rule",
+        "Type '{0}' name must not start with '{1}' and end with '{2}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "Ensures that a generic type argument name does not match the configured prefix and suffix.");
+
+    public static readonly DiagnosticDescriptor InvalidNotTypeNameConstraintConfigurationRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.InvalidNotTypeNameConstraintConfigurationDiagnosticId,
+        "The forbidden type name constraint must define at least a prefix or suffix",
+        "Generic parameter '{0}' declares MustNotMatchTypeName without a prefix or suffix",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "A MustNotMatchTypeName constraint must configure at least one non-empty value.");
+
+    public static readonly DiagnosticDescriptor MustNotBeAssignableToRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.MustNotBeAssignableToDiagnosticId,
+        "Type argument must not be assignable to the related type",
+        "Type '{0}' must not be assignable to type '{1}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "Ensures that a System.Type argument is not assignable to another related System.Type argument.");
+
+    public static readonly DiagnosticDescriptor InvalidNotAssignableToConstraintConfigurationRule = new(
+        AdvancedGenericTypeConstraintAnalyzer.InvalidNotAssignableToConstraintConfigurationDiagnosticId,
+        "The forbidden assignability constraint references an invalid related parameter",
+        "Parameter '{0}' references invalid related parameter '{1}'",
+        "Usage",
+        DiagnosticSeverity.Error,
+        true,
+        "A MustNotBeAssignableTo constraint must reference another System.Type method parameter on the same method.");
+
     public static ImmutableArray<DiagnosticDescriptor> All =>
     [
         MustImplementRule,
@@ -136,6 +199,13 @@ internal static class ConstraintDiagnostics
         MustBeAssignableToRule,
         InvalidAssignableToConstraintConfigurationRule,
         MustMatchTypeNameRule,
-        InvalidTypeNameConstraintConfigurationRule
+        InvalidTypeNameConstraintConfigurationRule,
+        MustNotMatchAssemblyNameRule,
+        InvalidNotAssemblyConstraintConfigurationRule,
+        MustNotHaveAttributeRule,
+        MustNotMatchTypeNameRule,
+        InvalidNotTypeNameConstraintConfigurationRule,
+        MustNotBeAssignableToRule,
+        InvalidNotAssignableToConstraintConfigurationRule
     ];
 }

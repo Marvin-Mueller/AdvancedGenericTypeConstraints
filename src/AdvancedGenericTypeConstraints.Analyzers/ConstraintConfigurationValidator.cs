@@ -17,6 +17,15 @@ internal static class ConstraintConfigurationValidator
             ValidateAssemblyConstraintConfiguration(
                 method.Parameters,
                 symbols.MustMatchAssemblyNameOfAttribute,
+                ConstraintDiagnostics.InvalidAssemblyConstraintConfigurationRule,
+                cache,
+                reportDiagnostic);
+
+        if (symbols.MustNotMatchAssemblyNameOfAttribute is not null)
+            ValidateAssemblyConstraintConfiguration(
+                method.Parameters,
+                symbols.MustNotMatchAssemblyNameOfAttribute,
+                ConstraintDiagnostics.InvalidNotAssemblyConstraintConfigurationRule,
                 cache,
                 reportDiagnostic);
 
@@ -24,6 +33,15 @@ internal static class ConstraintConfigurationValidator
             ValidateAssignableToConstraintConfiguration(
                 method.Parameters,
                 symbols.MustBeAssignableToAttribute,
+                ConstraintDiagnostics.InvalidAssignableToConstraintConfigurationRule,
+                cache,
+                reportDiagnostic);
+
+        if (symbols.MustNotBeAssignableToAttribute is not null)
+            ValidateAssignableToConstraintConfiguration(
+                method.Parameters,
+                symbols.MustNotBeAssignableToAttribute,
+                ConstraintDiagnostics.InvalidNotAssignableToConstraintConfigurationRule,
                 cache,
                 reportDiagnostic);
     }
@@ -44,11 +62,31 @@ internal static class ConstraintConfigurationValidator
                     typeParameter,
                     typeParameters,
                     symbols.MustMatchAssemblyNameOfAttribute,
+                    ConstraintDiagnostics.InvalidAssemblyConstraintConfigurationRule,
+                    cache,
+                    reportDiagnostic);
+
+            if (symbols.MustNotMatchAssemblyNameOfAttribute is not null)
+                ValidateAssemblyConstraintConfiguration(
+                    typeParameter,
+                    typeParameters,
+                    symbols.MustNotMatchAssemblyNameOfAttribute,
+                    ConstraintDiagnostics.InvalidNotAssemblyConstraintConfigurationRule,
                     cache,
                     reportDiagnostic);
 
             if (symbols.MustMatchTypeNameAttribute is not null)
-                ValidateTypeNameConstraintConfiguration(typeParameter, symbols.MustMatchTypeNameAttribute,
+                ValidateTypeNameConstraintConfiguration(
+                    typeParameter,
+                    symbols.MustMatchTypeNameAttribute,
+                    ConstraintDiagnostics.InvalidTypeNameConstraintConfigurationRule,
+                    reportDiagnostic);
+
+            if (symbols.MustNotMatchTypeNameAttribute is not null)
+                ValidateTypeNameConstraintConfiguration(
+                    typeParameter,
+                    symbols.MustNotMatchTypeNameAttribute,
+                    ConstraintDiagnostics.InvalidNotTypeNameConstraintConfigurationRule,
                     reportDiagnostic);
         }
     }
@@ -56,6 +94,7 @@ internal static class ConstraintConfigurationValidator
     private static void ValidateAssemblyConstraintConfiguration(
         ImmutableArray<IParameterSymbol> parameters,
         INamedTypeSymbol attributeSymbol,
+        DiagnosticDescriptor rule,
         ConstraintCache cache,
         Action<Diagnostic> reportDiagnostic)
     {
@@ -81,7 +120,7 @@ internal static class ConstraintConfigurationValidator
                 continue;
 
             reportDiagnostic(Diagnostic.Create(
-                ConstraintDiagnostics.InvalidAssemblyConstraintConfigurationRule,
+                rule,
                 GetAttributeLocation(attribute, parameter),
                 parameter.Name,
                 otherParameterName));
@@ -116,6 +155,7 @@ internal static class ConstraintConfigurationValidator
         ITypeParameterSymbol typeParameter,
         ImmutableArray<ITypeParameterSymbol> availableTypeParameters,
         INamedTypeSymbol attributeSymbol,
+        DiagnosticDescriptor rule,
         ConstraintCache cache,
         Action<Diagnostic> reportDiagnostic)
     {
@@ -133,10 +173,10 @@ internal static class ConstraintConfigurationValidator
                 !availableNames.Contains(otherTypeParameterName))
             {
                 reportDiagnostic(Diagnostic.Create(
-                    ConstraintDiagnostics.InvalidAssemblyConstraintConfigurationRule,
+                    rule,
                     GetAttributeLocation(attribute, typeParameter),
                     typeParameter.Name,
-                otherTypeParameterName));
+                    otherTypeParameterName));
             }
         }
     }
@@ -144,6 +184,7 @@ internal static class ConstraintConfigurationValidator
     private static void ValidateAssignableToConstraintConfiguration(
         ImmutableArray<IParameterSymbol> parameters,
         INamedTypeSymbol attributeSymbol,
+        DiagnosticDescriptor rule,
         ConstraintCache cache,
         Action<Diagnostic> reportDiagnostic)
     {
@@ -152,7 +193,8 @@ internal static class ConstraintConfigurationValidator
             StringComparer.Ordinal);
 
         foreach (var parameter in parameters)
-        foreach (var constraint in cache.GetParameterConstraints(parameter).AssignableToConstraints)
+        foreach (var constraint in ConstraintReaders.GetAssignableToConstraints(parameter.GetAttributes(),
+                     attributeSymbol))
         {
             var otherParameterName = constraint.OtherParameterName;
             var isInvalidReference = string.Equals(otherParameterName, parameter.Name, StringComparison.Ordinal) ||
@@ -171,7 +213,7 @@ internal static class ConstraintConfigurationValidator
                 string.Equals(current.ConstructorArguments[0].Value as string, otherParameterName, StringComparison.Ordinal));
 
             reportDiagnostic(Diagnostic.Create(
-                ConstraintDiagnostics.InvalidAssignableToConstraintConfigurationRule,
+                rule,
                 GetAttributeLocation(attribute, parameter),
                 parameter.Name,
                 otherParameterName));
@@ -181,6 +223,7 @@ internal static class ConstraintConfigurationValidator
     private static void ValidateTypeNameConstraintConfiguration(
         ITypeParameterSymbol typeParameter,
         INamedTypeSymbol attributeSymbol,
+        DiagnosticDescriptor rule,
         Action<Diagnostic> reportDiagnostic)
     {
         foreach (var attribute in typeParameter.GetAttributes().Where(attribute =>
@@ -198,7 +241,7 @@ internal static class ConstraintConfigurationValidator
                 continue;
 
             reportDiagnostic(Diagnostic.Create(
-                ConstraintDiagnostics.InvalidTypeNameConstraintConfigurationRule,
+                rule,
                 GetAttributeLocation(attribute, typeParameter),
                 typeParameter.Name));
         }

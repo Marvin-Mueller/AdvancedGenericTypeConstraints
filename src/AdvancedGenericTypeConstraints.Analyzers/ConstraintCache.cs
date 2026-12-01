@@ -74,7 +74,10 @@ internal sealed class ConstraintCache(Compilation compilation, ConstraintAttribu
             ConstraintReaders.GetMustNotImplementConstraints(typeParameter, symbols.MustNotImplementAttribute),
             ConstraintReaders.GetMustHaveAttributeConstraints(typeParameter, symbols.MustHaveAttribute),
             ConstraintReaders.GetAssemblyNameConstraints(typeParameter, symbols.MustMatchAssemblyNameOfAttribute),
-            ConstraintReaders.GetTypeNameConstraints(typeParameter, symbols.MustMatchTypeNameAttribute));
+            ConstraintReaders.GetTypeNameConstraints(typeParameter, symbols.MustMatchTypeNameAttribute),
+            ConstraintReaders.GetMustHaveAttributeConstraints(typeParameter, symbols.MustNotHaveAttribute),
+            ConstraintReaders.GetAssemblyNameConstraints(typeParameter, symbols.MustNotMatchAssemblyNameOfAttribute),
+            ConstraintReaders.GetTypeNameConstraints(typeParameter, symbols.MustNotMatchTypeNameAttribute));
 
     private ParameterConstraintData CreateParameterConstraintData(IParameterSymbol parameter)
     {
@@ -84,7 +87,9 @@ internal sealed class ConstraintCache(Compilation compilation, ConstraintAttribu
             ConstraintReaders.GetAssemblyNameConstraints(attributes, symbols.MustMatchAssemblyNameOfAttribute),
             ConstraintReaders.GetAssignableToConstraints(attributes, symbols.MustBeAssignableToAttribute),
             HasAttribute(attributes, symbols.MustBeOpenGenericTypeAttribute),
-            HasAttribute(attributes, symbols.MustBeReferenceTypeAttribute));
+            HasAttribute(attributes, symbols.MustBeReferenceTypeAttribute),
+            ConstraintReaders.GetAssemblyNameConstraints(attributes, symbols.MustNotMatchAssemblyNameOfAttribute),
+            ConstraintReaders.GetAssignableToConstraints(attributes, symbols.MustNotBeAssignableToAttribute));
     }
 
     private static bool HasAttribute(ImmutableArray<AttributeData> attributes, INamedTypeSymbol? attributeSymbol)
@@ -195,14 +200,20 @@ internal readonly struct TypeParameterConstraintData(
     ImmutableArray<INamedTypeSymbol> mustNotImplementConstraints,
     ImmutableArray<INamedTypeSymbol> mustHaveAttributeConstraints,
     ImmutableArray<AssemblyNameConstraint> assemblyNameConstraints,
-    ImmutableArray<TypeNameConstraint> typeNameConstraints)
+    ImmutableArray<TypeNameConstraint> typeNameConstraints,
+    ImmutableArray<INamedTypeSymbol> mustNotHaveAttributeConstraints,
+    ImmutableArray<AssemblyNameConstraint> notAssemblyNameConstraints,
+    ImmutableArray<TypeNameConstraint> notTypeNameConstraints)
 {
     public bool HasAny =>
         !MustImplementConstraints.IsDefaultOrEmpty ||
         !MustNotImplementConstraints.IsDefaultOrEmpty ||
         !MustHaveAttributeConstraints.IsDefaultOrEmpty ||
         !AssemblyNameConstraints.IsDefaultOrEmpty ||
-        !TypeNameConstraints.IsDefaultOrEmpty;
+        !TypeNameConstraints.IsDefaultOrEmpty ||
+        !MustNotHaveAttributeConstraints.IsDefaultOrEmpty ||
+        !NotAssemblyNameConstraints.IsDefaultOrEmpty ||
+        !NotTypeNameConstraints.IsDefaultOrEmpty;
 
     public ImmutableArray<MustImplementConstraint> MustImplementConstraints { get; } = mustImplementConstraints;
 
@@ -213,19 +224,29 @@ internal readonly struct TypeParameterConstraintData(
     public ImmutableArray<AssemblyNameConstraint> AssemblyNameConstraints { get; } = assemblyNameConstraints;
 
     public ImmutableArray<TypeNameConstraint> TypeNameConstraints { get; } = typeNameConstraints;
+
+    public ImmutableArray<INamedTypeSymbol> MustNotHaveAttributeConstraints { get; } = mustNotHaveAttributeConstraints;
+
+    public ImmutableArray<AssemblyNameConstraint> NotAssemblyNameConstraints { get; } = notAssemblyNameConstraints;
+
+    public ImmutableArray<TypeNameConstraint> NotTypeNameConstraints { get; } = notTypeNameConstraints;
 }
 
 internal readonly struct ParameterConstraintData(
     ImmutableArray<AssemblyNameConstraint> assemblyNameConstraints,
     ImmutableArray<AssignableToConstraint> assignableToConstraints,
     bool requiresOpenGenericType,
-    bool requiresReferenceType)
+    bool requiresReferenceType,
+    ImmutableArray<AssemblyNameConstraint> notAssemblyNameConstraints,
+    ImmutableArray<AssignableToConstraint> notAssignableToConstraints)
 {
     public bool HasAny =>
         !AssemblyNameConstraints.IsDefaultOrEmpty ||
         !AssignableToConstraints.IsDefaultOrEmpty ||
         RequiresOpenGenericType ||
-        RequiresReferenceType;
+        RequiresReferenceType ||
+        !NotAssemblyNameConstraints.IsDefaultOrEmpty ||
+        !NotAssignableToConstraints.IsDefaultOrEmpty;
 
     public ImmutableArray<AssemblyNameConstraint> AssemblyNameConstraints { get; } = assemblyNameConstraints;
 
@@ -234,6 +255,10 @@ internal readonly struct ParameterConstraintData(
     public bool RequiresOpenGenericType { get; } = requiresOpenGenericType;
 
     public bool RequiresReferenceType { get; } = requiresReferenceType;
+
+    public ImmutableArray<AssemblyNameConstraint> NotAssemblyNameConstraints { get; } = notAssemblyNameConstraints;
+
+    public ImmutableArray<AssignableToConstraint> NotAssignableToConstraints { get; } = notAssignableToConstraints;
 }
 
 internal readonly struct OpenGenericMatchData(

@@ -1266,6 +1266,863 @@ public class AdvancedGenericTypeConstraintAnalyzerTests
             diagnostic.GetMessage());
     }
 
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_AssemblyNameDiffersFromAllForbiddenAssemblyNames()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<Other.IService, Feature.ServiceImplementation>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(
+            source,
+            CreateAssemblyReference("Other", "namespace Other { public interface IService { } }"),
+            CreateAssemblyReference(
+                "Feature",
+                "namespace Feature { public sealed class ServiceImplementation { } }"));
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_AssemblyNameEqualsTheRelatedAssemblyName()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<Feature.IService, Feature.ServiceImplementation>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(
+            source,
+            CreateAssemblyReference(
+                "Feature",
+                "namespace Feature { public interface IService { } public sealed class ServiceImplementation { } }"));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId, diagnostic.Id);
+        Assert.Equal(
+            "Type 'IService' must not be declared in assembly 'Feature' to match type 'ServiceImplementation'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_AssemblyNameMatchesOnlyTheSecondOfTwoForbiddenAssemblyNames()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<Feature.Contracts.IService, Feature.ServiceImplementation>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(
+            source,
+            CreateAssemblyReference(
+                "Feature.Contracts",
+                "namespace Feature.Contracts { public interface IService { } }"),
+            CreateAssemblyReference(
+                "Feature",
+                "namespace Feature { public sealed class ServiceImplementation { } }"));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId, diagnostic.Id);
+        Assert.Equal(
+            "Type 'IService' must not be declared in assembly 'Feature.Contracts' to match type 'ServiceImplementation'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_TypeParameterAssemblyNamesDifferForForbiddenAssemblyName()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void RegisterInProcessApi(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type serviceType,
+                                      Type implementationType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.RegisterInProcessApi(typeof(Other.IService), typeof(Feature.ServiceImplementation));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(
+            source,
+            CreateAssemblyReference("Other", "namespace Other { public interface IService { } }"),
+            CreateAssemblyReference(
+                "Feature",
+                "namespace Feature { public sealed class ServiceImplementation { } }"));
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeParameterAssemblyNamesMatchForbiddenAssemblyName()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void RegisterInProcessApi(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))]
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType), suffix: ".Contracts")] Type serviceType,
+                                      Type implementationType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.RegisterInProcessApi(typeof(Feature.Contracts.IService), typeof(Feature.ServiceImplementation));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(
+            source,
+            CreateAssemblyReference(
+                "Feature.Contracts",
+                "namespace Feature.Contracts { public interface IService { } }"),
+            CreateAssemblyReference(
+                "Feature",
+                "namespace Feature { public sealed class ServiceImplementation { } }"));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId, diagnostic.Id);
+        Assert.Equal(
+            "Type 'IService' must not be declared in assembly 'Feature.Contracts' to match type 'ServiceImplementation'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_NotAssemblyConstraintIsForwardedThroughGenericMethod()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IFeatureRegistry
+                              {
+                                  IFeatureRegistry Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>();
+                              }
+
+                              public sealed class ConfiguredFeatureRegistry : IFeatureRegistry
+                              {
+                                  public ConfiguredFeatureRegistry Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>()
+                                  {
+                                      return this;
+                                  }
+
+                                  IFeatureRegistry IFeatureRegistry.Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")] TContract,
+                                      TImplementation>()
+                                  {
+                                      return Register<TContract, TImplementation>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssemblyConstraintIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))] TContract,
+                                      TImplementation>();
+                              }
+
+                              public sealed class Forwarder(IRegistry registry)
+                              {
+                                  public void Forward<TContract, TImplementation>()
+                                  {
+                                      registry.Register<TContract, TImplementation>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId, diagnostic.Id);
+        Assert.Equal(
+            "Type 'TContract' must not be declared in assembly '{AssemblyOf(TImplementation)}' to match type 'TImplementation'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_NotAssemblyConstraintIsForwardedThroughTypeParameters()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void RegisterInProcessApi(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type serviceType,
+                                      Type implementationType)
+                                  {
+                                  }
+
+                                  public void Forward(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type serviceType,
+                                      Type implementationType)
+                                  {
+                                      RegisterInProcessApi(serviceType, implementationType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssemblyTypeParameterIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void RegisterInProcessApi(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type serviceType,
+                                      Type implementationType)
+                                  {
+                                  }
+
+                                  public void Forward(Type serviceType, Type implementationType)
+                                  {
+                                      RegisterInProcessApi(serviceType, implementationType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchAssemblyNameDiagnosticId, diagnostic.Id);
+        Assert.Equal(
+            "Type 'serviceType' must not be declared in assembly '{AssemblyOf(implementationType)}' to match type 'implementationType'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_NotAssemblyConstraintIsSatisfiedViaGenericForwardingToTypeOverload()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void Register<
+                                      [MustNotMatchAssemblyNameOf(nameof(TImplementation))] TContract,
+                                      TImplementation>()
+                                  {
+                                      Register(typeof(TContract), typeof(TImplementation));
+                                  }
+
+                                  public void Register(
+                                      [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type contractType,
+                                      Type implementationType)
+                                  {
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssemblyConstraintReferencesUnknownTypeParameter()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<
+                                      [MustNotMatchAssemblyNameOf("TMissing")] TContract,
+                                      TImplementation>();
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.InvalidNotAssemblyConstraintConfigurationDiagnosticId,
+            diagnostic.Id);
+        Assert.Equal(
+            "Parameter or generic parameter 'TContract' references invalid related parameter 'TMissing'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssemblyConstraintReferencesUnknownMethodParameter()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register(
+                                      [MustNotMatchAssemblyNameOf("missingImplementationType")] Type serviceType,
+                                      Type implementationType);
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.InvalidNotAssemblyConstraintConfigurationDiagnosticId,
+            diagnostic.Id);
+        Assert.Equal(
+            "Parameter or generic parameter 'serviceType' references invalid related parameter 'missingImplementationType'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeHasForbiddenAttribute()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              [AttributeUsage(AttributeTargets.Class)]
+                              public sealed class InternalOnlyAttribute : Attribute
+                              {
+                              }
+
+                              [InternalOnly]
+                              public sealed class MyService
+                              {
+                              }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<MyService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotHaveAttributeDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'MyService' must not be annotated with 'InternalOnlyAttribute'", diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeHasAttributeDerivedFromForbiddenAttribute()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              [AttributeUsage(AttributeTargets.Class)]
+                              public class InternalOnlyAttribute : Attribute
+                              {
+                              }
+
+                              public sealed class VeryInternalOnlyAttribute : InternalOnlyAttribute
+                              {
+                              }
+
+                              [VeryInternalOnly]
+                              public sealed class MyService
+                              {
+                              }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<MyService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotHaveAttributeDiagnosticId, diagnostic.Id);
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_TypeDoesNotHaveForbiddenAttribute()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              [AttributeUsage(AttributeTargets.Class)]
+                              public sealed class InternalOnlyAttribute : Attribute
+                              {
+                              }
+
+                              public sealed class MyService
+                              {
+                              }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<MyService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_MustNotHaveAttributeConstraintIsForwardedThroughGenericMethod()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              [AttributeUsage(AttributeTargets.Class)]
+                              public sealed class InternalOnlyAttribute : Attribute
+                              {
+                              }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>();
+                              }
+
+                              public sealed class Registry : IRegistry
+                              {
+                                  public void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>()
+                                  {
+                                  }
+
+                                  void IRegistry.Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>()
+                                  {
+                                      Register<TService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_MustNotHaveAttributeTypeParameterIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              [AttributeUsage(AttributeTargets.Class)]
+                              public sealed class InternalOnlyAttribute : Attribute
+                              {
+                              }
+
+                              public sealed class Registry
+                              {
+                                  public void Register<[MustNotHaveAttribute(typeof(InternalOnlyAttribute))] TService>()
+                                  {
+                                  }
+
+                                  public void Forward<TService>()
+                                  {
+                                      Register<TService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotHaveAttributeDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'TService' must not be annotated with 'InternalOnlyAttribute'", diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeNameMatchesForbiddenPrefixAndSuffix()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IPaymentService { }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotMatchTypeName(prefix: "I", suffix: "Service")] TImplementation>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<IPaymentService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchTypeNameDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'IPaymentService' name must not start with 'I' and end with 'Service'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_TypeNameMatchesOnlyPartOfForbiddenNaming()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IPaymentHandler { }
+
+                              public sealed class PaymentService { }
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotMatchTypeName(prefix: "I", suffix: "Service")] TImplementation>();
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register<IPaymentHandler>();
+                                      registry.Register<PaymentService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_NotTypeNameConstraintIsForwardedThroughGenericMethod()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotMatchTypeName(prefix: "I")] TService>();
+                              }
+
+                              public sealed class Registry : IRegistry
+                              {
+                                  public void Register<[MustNotMatchTypeName(prefix: "I")] TService>()
+                                  {
+                                  }
+
+                                  void IRegistry.Register<[MustNotMatchTypeName(prefix: "I")] TService>()
+                                  {
+                                      Register<TService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotTypeNameTypeParameterIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class Registry
+                              {
+                                  public void Register<[MustNotMatchTypeName(prefix: "I")] TService>()
+                                  {
+                                  }
+
+                                  public void Forward<TService>()
+                                  {
+                                      Register<TService>();
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotMatchTypeNameDiagnosticId, diagnostic.Id);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotTypeNameConstraintIsConfiguredWithoutPrefixAndSuffix()
+    {
+        const string source = """
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register<[MustNotMatchTypeName] TService>();
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.InvalidNotTypeNameConstraintConfigurationDiagnosticId,
+            diagnostic.Id);
+        Assert.Equal(
+            "Generic parameter 'TService' declares MustNotMatchTypeName without a prefix or suffix",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_TypeParameterIsAssignableToForbiddenRelatedType()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IService { }
+
+                              public sealed class ServiceImplementation : IService { }
+
+                              public interface IRegistry
+                              {
+                                  void Register(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register(typeof(IService), typeof(ServiceImplementation));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotBeAssignableToDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'ServiceImplementation' must not be assignable to type 'IService'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_TypeParameterIsNotAssignableToForbiddenRelatedType()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IService { }
+
+                              public sealed class OtherImplementation { }
+
+                              public interface IRegistry
+                              {
+                                  void Register(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType);
+                              }
+
+                              public static class Demo
+                              {
+                                  public static void Run(IRegistry registry)
+                                  {
+                                      registry.Register(typeof(IService), typeof(OtherImplementation));
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsNoDiagnostic_When_NotAssignableToConstraintIsForwardedThroughTypeParameters()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void Register(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType)
+                                  {
+                                  }
+
+                                  public void Forward(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType)
+                                  {
+                                      Register(serviceType, implementationType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssignableToTypeParameterIsForwardedWithoutEquivalentConstraint()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public sealed class FeatureRegistry
+                              {
+                                  public void Register(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType)
+                                  {
+                                  }
+
+                                  public void Forward(Type serviceType, Type implementationType)
+                                  {
+                                      Register(serviceType, implementationType);
+                                  }
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.MustNotBeAssignableToDiagnosticId, diagnostic.Id);
+        Assert.Equal("Type 'implementationType' must not be assignable to type 'serviceType'",
+            diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task ReportsDiagnostic_When_NotAssignableToConstraintReferencesUnknownMethodParameter()
+    {
+        const string source = """
+                              using System;
+                              using AdvancedGenericTypeConstraints;
+
+                              public interface IRegistry
+                              {
+                                  void Register(
+                                      Type serviceType,
+                                      [MustNotBeAssignableTo("missingServiceType")] Type implementationType);
+                              }
+                              """;
+
+        var diagnostics = await GetDiagnosticsAsync(source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(AdvancedGenericTypeConstraintAnalyzer.InvalidNotAssignableToConstraintConfigurationDiagnosticId,
+            diagnostic.Id);
+        Assert.Equal(
+            "Parameter 'implementationType' references invalid related parameter 'missingServiceType'",
+            diagnostic.GetMessage());
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> GetDiagnosticsAsync(
         string source,
         params MetadataReference[] additionalReferences)
