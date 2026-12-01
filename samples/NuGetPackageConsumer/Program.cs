@@ -31,6 +31,8 @@ public sealed class ServiceImplementation;
 
 public interface IOpenGenericService<T>;
 
+public interface IForbiddenNameService;
+
 public interface IDemoRegistry
 {
     void RequireOpenGeneric<[MustImplementOpenGeneric(typeof(IHandleMessages<>))] T>();
@@ -60,6 +62,30 @@ public interface IDemoRegistry
         TService,
         TImplementation>();
 
+    void ForbidAttribute<[MustNotHaveAttribute(typeof(MarkerAttribute))] T>();
+
+    void ForbidAssemblyMatch<
+        [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+        TContract,
+        TImplementation>();
+
+    void InvalidNotAssemblyConfig<
+        [MustNotMatchAssemblyNameOf("TMissing")]
+        TContract,
+        TImplementation>();
+
+    void ForbidTypeName<[MustNotMatchTypeName(prefix: "I", suffix: "Service")] T>();
+
+    void InvalidNotTypeNameConfig<[MustNotMatchTypeName] T>();
+
+    void ForbidAssignable(
+        Type serviceType,
+        [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType);
+
+    void InvalidNotAssignableConfig(
+        Type serviceType,
+        [MustNotBeAssignableTo("missingServiceType")] Type implementationType);
+
     void RequireOpenGenericType(
         [MustBeOpenGenericType] Type serviceType,
         [MustBeOpenGenericType] Type implementationType);
@@ -77,6 +103,10 @@ public static class Program
         registry.RequireAttribute<PlainHandler>();
         registry.RequireAssemblyMatch<DecoratedHandler, ServiceImplementation>();
         registry.RequireTypeName<RandomComponent>();
+        registry.ForbidAttribute<DecoratedHandler>();
+        registry.ForbidAssemblyMatch<DecoratedHandler, ServiceImplementation>();
+        registry.ForbidTypeName<IForbiddenNameService>();
+        registry.ForbidAssignable(typeof(IHandleMessages<int>), typeof(ForbiddenHandler));
         registry.RequireOpenGenericType(typeof(IOpenGenericService<>), typeof(ServiceImplementation));
     }
 }

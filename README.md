@@ -26,8 +26,8 @@ Install both packages in the consuming project:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="AdvancedGenericTypeConstraints.Abstractions" Version="0.4.1" />
-  <PackageReference Include="AdvancedGenericTypeConstraints.Analyzers" Version="0.4.1" PrivateAssets="all" />
+  <PackageReference Include="AdvancedGenericTypeConstraints.Abstractions" Version="0.5.0" />
+  <PackageReference Include="AdvancedGenericTypeConstraints.Analyzers" Version="0.5.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -63,11 +63,15 @@ The current API supports:
 - `MustImplementOpenGenericAttribute(Type openGenericType, bool exactlyOne)`
 - `MustNotImplementOpenGenericAttribute`
 - `MustHaveAttributeAttribute`
+- `MustNotHaveAttributeAttribute`
 - `MustMatchAssemblyNameOfAttribute`
+- `MustNotMatchAssemblyNameOfAttribute`
 - `MustMatchTypeNameAttribute`
+- `MustNotMatchTypeNameAttribute`
 - `MustBeOpenGenericTypeAttribute`
 - `MustBeReferenceTypeAttribute`
 - `MustBeAssignableToAttribute`
+- `MustNotBeAssignableToAttribute`
 
 ## Diagnostic IDs
 
@@ -86,6 +90,13 @@ The analyzer currently emits these diagnostics:
 - `AGTC011`: `MustBeAssignableTo` references an invalid related parameter
 - `AGTC012`: a generic `Type` argument name does not match the configured prefix/suffix
 - `AGTC013`: `MustMatchTypeName` is configured without prefix and suffix
+- `AGTC014`: assembly naming rule forbidden by `MustNotMatchAssemblyNameOf` is matched
+- `AGTC015`: `MustNotMatchAssemblyNameOf` references an invalid related parameter
+- `AGTC016`: a forbidden attribute is present
+- `AGTC017`: a generic `Type` argument name matches the forbidden prefix/suffix
+- `AGTC018`: `MustNotMatchTypeName` is configured without prefix and suffix
+- `AGTC019`: a `Type` argument is assignable to another related `Type` argument it must not be assignable to
+- `AGTC020`: `MustNotBeAssignableTo` references an invalid related parameter
 
 ## Matching semantics
 
@@ -113,6 +124,12 @@ attribute type. Derived attributes also satisfy the rule.
 Forwarded generic type parameters are also accepted when they already declare the same
 `MustHaveAttributeAttribute` constraint.
 
+`MustNotHaveAttributeAttribute` is the counterpart: the supplied type argument must not be annotated with the
+configured attribute, and derived attributes are forbidden as well.
+
+Forwarded generic type parameters must declare the same `MustNotHaveAttributeAttribute` constraint (or one for a base
+attribute type), because a type parameter's attributes say nothing about the type that is finally supplied.
+
 ### Type name checks
 
 `MustMatchTypeNameAttribute` checks generic type argument names against an optional `prefix` and/or `suffix`.
@@ -127,6 +144,17 @@ This accepts names like `IPaymentService` and rejects names like `PaymentHandler
 
 Forwarded generic type parameters are also accepted when they already declare an equivalent or stricter
 `MustMatchTypeNameAttribute` constraint.
+
+`MustNotMatchTypeNameAttribute` is the counterpart: a name is rejected only when it matches the prefix and the suffix
+at the same time.
+
+```csharp
+void RegisterImplementation<[MustNotMatchTypeName(prefix: "I", suffix: "Service")] TImplementation>();
+```
+
+This rejects `IPaymentService` and accepts `IPaymentHandler` and `PaymentService`. At least one of `prefix` and
+`suffix` is required (`AGTC018`). Forwarded generic type parameters must declare an equivalent or stricter
+`MustNotMatchTypeNameAttribute` constraint, that is one with a shorter or equal prefix and suffix.
 
 ### Assembly naming checks
 
@@ -178,6 +206,37 @@ implementations to pass constrained generic parameters through without needing `
 The same applies when a generic overload forwards into a `Type`-based overload via `typeof(TService)` and
 `typeof(TImplementation)`.
 
+#### Forbidden assembly names
+
+`MustNotMatchAssemblyNameOfAttribute` is the counterpart of `MustMatchAssemblyNameOfAttribute`. It takes the same
+`otherTypeParameterName`, `prefix` and `suffix` and reports `AGTC014` when the simple assembly name of the constrained
+type equals the derived name. It applies to generic type parameters and to `System.Type` method parameters, and an
+unknown related parameter is reported as `AGTC015`.
+
+The attribute can be applied more than once. Each instance is checked on its own, so the contract type of a
+registration can be kept out of the implementation's assembly and out of its `.Contracts` assembly:
+
+```csharp
+void RegisterContract<
+    [MustNotMatchAssemblyNameOf(nameof(TImplementation))]
+    [MustNotMatchAssemblyNameOf(nameof(TImplementation), suffix: ".Contracts")]
+    TContract,
+    TImplementation>();
+```
+
+```csharp
+void RegisterContract(
+    [MustNotMatchAssemblyNameOf(nameof(implementationType))] Type contractType,
+    Type implementationType);
+```
+
+A forwarded generic type parameter, or a forwarded `Type` parameter, is accepted when it declares the same
+`MustNotMatchAssemblyNameOfAttribute` constraint with the same related parameter, `prefix` and `suffix`. The assembly of
+a type parameter is not known, so forwarding without the constraint is reported. The same applies when a generic
+overload forwards into a `Type`-based overload via `typeof(TContract)` and `typeof(TImplementation)`.
+
+There is no `AllowedTypes` whitelist.
+
 ### Open generic `Type` checks
 
 `MustBeOpenGenericTypeAttribute` applies to method parameters of type `System.Type`.
@@ -228,6 +287,19 @@ featureRegistry.RegisterInProcessApi(
     serviceType: typeof(ICoordinateSkyportShipmentService<>),
     implementationType: typeof(CoordinateSkyportShipmentService<>));
 ```
+
+`MustNotBeAssignableToAttribute` is the counterpart of `MustBeAssignableToAttribute`. It reports `AGTC019` when the
+statically analyzable `Type` argument is assignable to the related `Type` argument, and `AGTC020` for an invalid related
+parameter name:
+
+```csharp
+void Register(
+    Type serviceType,
+    [MustNotBeAssignableTo(nameof(serviceType))] Type implementationType);
+```
+
+A forwarded `Type` parameter is accepted when it declares the same `MustNotBeAssignableTo` constraint. Arguments of
+the form `typeof(T)` with a type parameter `T` are not evaluated.
 
 Example:
 
